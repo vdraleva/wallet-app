@@ -79,7 +79,7 @@ public class StressTests
 
             if (wallet.GetBalance().Cents != expected) failures++;
 
-            foreach (var entry in wallet.GetLedger())
+            foreach (var entry in wallet.GetTransactionHistory())
                 if (entry.BalanceAfter < Money.Zero) failures++;
         }
 
@@ -119,11 +119,11 @@ public class StressTests
 
         Assert.AreEqual(expectedBalance, wallet.GetBalance().Cents, "Balance mismatch after concurrent ops.");
 
-        var ledger = wallet.GetLedger();
-        for (int i = 0; i < ledger.Count; i++)
-            Assert.AreEqual(i + 1, ledger[i].Sequence, $"Sequence gap at position {i}.");
+        var transactions = wallet.GetTransactionHistory();
+        for (int i = 0; i < transactions.Count; i++)
+            Assert.AreEqual(i + 1, transactions[i].Sequence, $"Sequence gap at position {i}.");
 
-        foreach (var entry in ledger)
+        foreach (var entry in transactions)
             Assert.IsTrue(entry.BalanceAfter >= Money.Zero, $"Balance went negative at sequence {entry.Sequence}.");
     }
 
@@ -252,12 +252,12 @@ public class StressTests
         foreach (var id in ids)
         {
             var wallet = registry.GetOrCreate(id);
-            var ledger = wallet.GetLedger();
+            var transactions = wallet.GetTransactionHistory();
 
-            for (int i = 0; i < ledger.Count; i++)
-                if (ledger[i].Sequence != i + 1) failures++;
+            for (int i = 0; i < transactions.Count; i++)
+                if (transactions[i].Sequence != i + 1) failures++;
 
-            foreach (var entry in ledger)
+            foreach (var entry in transactions)
                 if (entry.BalanceAfter < Money.Zero) failures++;
         }
 

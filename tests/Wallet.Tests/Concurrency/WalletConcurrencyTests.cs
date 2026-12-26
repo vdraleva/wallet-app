@@ -34,17 +34,17 @@ public class WalletConcurrencyTests
         Assert.AreEqual(expectedBalance, wallet.GetBalance().Cents,
             "Final balance does not match expected value after parallel operations.");
 
-        var ledger = wallet.GetLedger();
+        var transactions = wallet.GetTransactionHistory();
 
         // Sequence must have no gaps
-        for (int i = 0; i < ledger.Count; i++)
-            Assert.AreEqual(i + 1, ledger[i].Sequence,
-                $"Sequence gap at position {i}: expected {i + 1}, got {ledger[i].Sequence}");
+        for (int i = 0; i < transactions.Count; i++)
+            Assert.AreEqual(i + 1, transactions[i].Sequence,
+                $"Sequence gap at position {i}: expected {i + 1}, got {transactions[i].Sequence}");
 
         // No entry should record a negative balance
-        foreach (var entry in ledger)
+        foreach (var entry in transactions)
             Assert.IsTrue(entry.BalanceAfter >= Money.Zero,
-                $"Ledger entry {entry.Sequence} recorded a negative balance: {entry.BalanceAfter}");
+                $"Transaction entry {entry.Sequence} recorded a negative balance: {entry.BalanceAfter}");
     }
 
     [TestMethod]
@@ -59,8 +59,8 @@ public class WalletConcurrencyTests
 
         await Task.WhenAll(tasks);
 
-        var ledger = wallet.GetLedger();
-        foreach (var entry in ledger)
+        var transactions = wallet.GetTransactionHistory();
+        foreach (var entry in transactions)
             Assert.IsTrue(entry.BalanceAfter >= Money.Zero,
                 $"Balance went negative at sequence {entry.Sequence}: {entry.BalanceAfter}");
     }

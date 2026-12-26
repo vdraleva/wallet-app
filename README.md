@@ -98,7 +98,7 @@ Expected: **85 tests, all green**.
 |---|---|---|
 | Unit | `MoneyTests` | Parsing, arithmetic, rounding, formatting — 14 `[DataRow]` cases |
 | Unit | `CommandParserTests` | All valid and invalid inputs — 22 `[DataRow]` cases |
-| Unit | `WalletTests` | Deposit, withdraw, bet settlement, ledger invariants |
+| Unit | `WalletTests` | Deposit, withdraw, bet settlement, transaction history invariants |
 | Unit | `SlotGameTests` | Tier boundary rolls, win amounts, 1 M-round chi-square + RTP |
 | Unit | `WalletRegistryTests` | Same instance per player, concurrent creation |
 | Unit | `WalletCommandHandlerTests` | Command routing with Moq fakes |
@@ -129,7 +129,7 @@ WalletApp/
 │   │   ├── Money.cs
 │   │   ├── Wallet/             — IWallet, PlayerWallet, IWalletRegistry,
 │   │   │                         InMemoryWalletRegistry, PlayerId,
-│   │   │                         OperationResult, LedgerEntry
+│   │   │                         OperationResult, TransactionEntry
 │   │   ├── Games/              — IGame, SlotGame, IRandomSource,
 │   │   │                         SecureRandomSource, GameResult
 │   │   └── Commands/           — CommandParser, WalletCommandHandler,
@@ -174,7 +174,7 @@ The stress test `MultiPlayer_500Players_200OpsEach` proves this: 100,000 operati
 
 ### 3. SemaphoreSlim over Interlocked/CAS
 
-The critical section covers three things atomically: balance check, balance update, and ledger append. `Interlocked`/CAS only guards a single field — the moment the ledger entry is added alongside the balance, CAS breaks. `SemaphoreSlim` keeps all three atomic and stays correct if the section grows (e.g. an async database write in a future implementation).
+The critical section covers three things atomically: balance check, balance update, and transaction history append. `Interlocked`/CAS only guards a single field — the moment the transaction entry is added alongside the balance, CAS breaks. `SemaphoreSlim` keeps all three atomic and stays correct if the section grows (e.g. an async database write in a future implementation).
 
 ### 4. CQS with typed results
 
@@ -196,11 +196,11 @@ Regulatory context: Ontario's AGCO requires software RNGs that exclusively deter
 
 The `IRandomSource` interface allows tests to inject a `ScriptedRandomSource` with pre-set return values, making the game fully deterministic in tests.
 
-### 7. Append-only ledger with sequence numbers
+### 7. Append-only transaction history with sequence numbers
 
-Every wallet operation appends a `LedgerEntry` (type, amount, balance after, sequence, timestamp) inside the same lock that updates the balance. Two invariants are provable in tests and enforced by the concurrency test:
+Every wallet operation appends a `TransactionEntry` (type, amount, balance after, sequence, timestamp) inside the same lock that updates the balance. Two invariants are provable in tests and enforced by the concurrency test:
 
-- `balance == ledger.Sum(signed amounts)`
+- `balance == transactionHistory.Sum(signed amounts)`
 - sequence is `1, 2, 3 … N` with no gaps
 
 This mirrors the transactional outbox pattern used in production distributed systems: a per-hop sequence that lets you reconstruct the full timeline of a wallet from a log.

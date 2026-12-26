@@ -78,7 +78,7 @@ public class WalletTests
     }
 
     [TestMethod]
-    public async Task Ledger_SumEqualsBalance()
+    public async Task TransactionHistory_SumEqualsBalance()
     {
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
@@ -86,9 +86,9 @@ public class WalletTests
         await wallet.WithdrawAsync(M("3.00"));
         await wallet.SettleBetAsync(M("2.00"), M("4.00"));
 
-        var ledger = wallet.GetLedger();
+        var transactions = wallet.GetTransactionHistory();
         long sum = 0;
-        foreach (var entry in ledger)
+        foreach (var entry in transactions)
         {
             sum += entry.Type switch
             {
@@ -103,26 +103,27 @@ public class WalletTests
     }
 
     [TestMethod]
-    public async Task Ledger_SequenceHasNoGaps()
+    public async Task TransactionHistory_SequenceHasNoGaps()
     {
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
         await wallet.WithdrawAsync(M("2.00"));
         await wallet.SettleBetAsync(M("3.00"), M("6.00"));
 
-        var ledger = wallet.GetLedger();
-        for (int i = 0; i < ledger.Count; i++)
-            Assert.AreEqual(i + 1, ledger[i].Sequence);
+        var transactions = wallet.GetTransactionHistory();
+        for (int i = 0; i < transactions.Count; i++)
+            Assert.AreEqual(i + 1, transactions[i].Sequence);
     }
 
     [TestMethod]
-    public async Task Ledger_BalanceAfterMatchesActualBalance()
+    public async Task TransactionHistory_BalanceAfterMatchesActualBalance()
     {
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
         await wallet.WithdrawAsync(M("3.00"));
 
-        var last = wallet.GetLedger()[^1];
+        var last = wallet.GetTransactionHistory()[^1];
+
         Assert.AreEqual(wallet.GetBalance().Cents, last.BalanceAfter.Cents);
     }
 }

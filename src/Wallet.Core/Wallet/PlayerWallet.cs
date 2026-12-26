@@ -3,18 +3,18 @@ namespace Wallet.Core.Wallet;
 public sealed class PlayerWallet : IWallet
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private readonly List<LedgerEntry> _ledger = [];
+    private readonly List<TransactionEntry> _transactions = [];
     private Money _balance = Money.Zero;
     private int _sequence;
 
     public Money GetBalance()
     {
-        lock (_ledger) return _balance;
+        lock (_transactions) return _balance;
     }
 
-    public IReadOnlyList<LedgerEntry> GetLedger()
+    public IReadOnlyList<TransactionEntry> GetTransactionHistory()
     {
-        lock (_ledger) return _ledger.ToList();
+        lock (_transactions) return _transactions.ToList();
     }
 
     public async Task<OperationResult> DepositAsync(Money amount, CancellationToken ct = default)
@@ -65,12 +65,12 @@ public sealed class PlayerWallet : IWallet
 
     private void Append(OperationType type, Money amount)
     {
-        // lock (_ledger) keeps Append and GetLedger/GetBalance on the same guard.
+        // lock (_transactions) keeps Append and GetTransactionHistory/GetBalance on the same guard.
         // The semaphore above serialises all callers, so this lock is uncontested
         // in practice — it only provides the memory visibility guarantee.
-        lock (_ledger)
+        lock (_transactions)
         {
-            _ledger.Add(new LedgerEntry(
+            _transactions.Add(new TransactionEntry(
                 Sequence: ++_sequence,
                 Type: type,
                 Amount: amount,
