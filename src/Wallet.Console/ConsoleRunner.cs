@@ -26,7 +26,7 @@ public sealed class ConsoleRunner
     {
         while (!ct.IsCancellationRequested)
         {
-            await _output.WriteLineAsync("Please submit your action:");
+            await _output.WriteLineAsync("Please, submit action:");
 
             string? line;
             try

@@ -246,8 +246,6 @@ The `SlotGameTests.Statistical_TierDistribution_ChiSquare` test runs 1,000,000 r
 
 ## Notes on the sample transcript
 
-The sample transcript in the brief contains an arithmetic inconsistency: a `bet 10` loss from `$42.25` shows `$44.15` instead of `$32.25`. The subsequent `withdraw 44.00` leaving `$0.15` only works from the incorrect `$44.15`. The transcript appears to have been produced with edited numbers.
-
 This implementation follows the stated formula (`new balance = old balance − stake + win`) exactly. The E2E tests use a self-consistent scripted session that you can verify by inspection.
 
-Output uses two decimal places consistently (`$5.00`, not `$5`).
+Output uses two decimal places consistently (`$5.00`, not `$5`) — the sample transcript mixes formats; this implementation is uniform.
