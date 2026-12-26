@@ -69,9 +69,9 @@ public class WalletCommandHandlerTests
             .Returns(new GameResult(M("7.15"), GameOutcome.LowWin));
 
         var (handler, walletMock) = BuildHandler(gameMock.Object);
-        walletMock.Setup(w => w.GetBalance()).Returns(M("10.00")); // enough to cover the bet
-        walletMock.Setup(w => w.SettleBetAsync(It.IsAny<Money>(), It.IsAny<Money>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(OperationResult.Ok(M("12.15"), M("7.15")));
+        walletMock.Setup(w => w.PlaceBetAsync(It.IsAny<Money>(), It.IsAny<Func<Money, Money>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Money stake, Func<Money, Money> play, CancellationToken _) =>
+                OperationResult.Ok(M("12.15"), play(stake)));
 
         var result = await handler.HandleAsync(PlayerId.New(), new BetCommand(M("5.00")));
 
@@ -87,9 +87,9 @@ public class WalletCommandHandlerTests
             .Returns(new GameResult(Money.Zero, GameOutcome.Loss));
 
         var (handler, walletMock) = BuildHandler(gameMock.Object);
-        walletMock.Setup(w => w.GetBalance()).Returns(M("10.00")); // enough to cover the bet
-        walletMock.Setup(w => w.SettleBetAsync(It.IsAny<Money>(), It.IsAny<Money>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(OperationResult.Ok(M("5.00"), Money.Zero));
+        walletMock.Setup(w => w.PlaceBetAsync(It.IsAny<Money>(), It.IsAny<Func<Money, Money>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Money stake, Func<Money, Money> play, CancellationToken _) =>
+                OperationResult.Ok(M("5.00"), play(stake)));
 
         var result = await handler.HandleAsync(PlayerId.New(), new BetCommand(M("5.00")));
 

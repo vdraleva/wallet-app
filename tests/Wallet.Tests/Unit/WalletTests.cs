@@ -48,32 +48,32 @@ public class WalletTests
     }
 
     [TestMethod]
-    public async Task SettleBet_Win_CorrectBalance()
+    public async Task PlaceBet_Win_CorrectBalance()
     {
         // balance - stake + win = 10.00 - 5.00 + 7.15 = 12.15
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
-        var result = await wallet.SettleBetAsync(M("5.00"), M("7.15"));
+        var result = await wallet.PlaceBetAsync(M("5.00"), _ => M("7.15"));
         Assert.IsTrue(result.Success);
         Assert.AreEqual(1215L, result.Balance.Cents);
     }
 
     [TestMethod]
-    public async Task SettleBet_Loss_DeductsStake()
+    public async Task PlaceBet_Loss_DeductsStake()
     {
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
-        var result = await wallet.SettleBetAsync(M("5.00"), Money.Zero);
+        var result = await wallet.PlaceBetAsync(M("5.00"), _ => Money.Zero);
         Assert.IsTrue(result.Success);
         Assert.AreEqual(500L, result.Balance.Cents);
     }
 
     [TestMethod]
-    public async Task SettleBet_InsufficientFunds_Fails()
+    public async Task PlaceBet_InsufficientFunds_Fails()
     {
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("4.00"));
-        var result = await wallet.SettleBetAsync(M("5.00"), Money.Zero);
+        var result = await wallet.PlaceBetAsync(M("5.00"), _ => Money.Zero);
         Assert.IsFalse(result.Success);
     }
 
@@ -84,7 +84,7 @@ public class WalletTests
         await wallet.DepositAsync(M("10.00"));
         await wallet.DepositAsync(M("5.00"));
         await wallet.WithdrawAsync(M("3.00"));
-        await wallet.SettleBetAsync(M("2.00"), M("4.00"));
+        await wallet.PlaceBetAsync(M("2.00"), _ => M("4.00"));
 
         var transactions = wallet.GetTransactionHistory();
         long sum = 0;
@@ -108,7 +108,7 @@ public class WalletTests
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(M("10.00"));
         await wallet.WithdrawAsync(M("2.00"));
-        await wallet.SettleBetAsync(M("3.00"), M("6.00"));
+        await wallet.PlaceBetAsync(M("3.00"), _ => M("6.00"));
 
         var transactions = wallet.GetTransactionHistory();
         for (int i = 0; i < transactions.Count; i++)
@@ -123,7 +123,6 @@ public class WalletTests
         await wallet.WithdrawAsync(M("3.00"));
 
         var last = wallet.GetTransactionHistory()[^1];
-
         Assert.AreEqual(wallet.GetBalance().Cents, last.BalanceAfter.Cents);
     }
 }

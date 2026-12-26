@@ -2,7 +2,7 @@ using Wallet.Core.Games;
 
 namespace Wallet.Tests.Helpers;
 
-/// <summary>Returns values from a pre-set queue. Throws if the queue is exhausted.</summary>
+/// <summary>Returns values from a pre-set queue. Throws if the queue is exhausted or a value is outside the requested range.</summary>
 public sealed class ScriptedRandomSource : IRandomSource
 {
     private readonly Queue<int> _values;
@@ -13,6 +13,10 @@ public sealed class ScriptedRandomSource : IRandomSource
     {
         if (_values.Count == 0)
             throw new InvalidOperationException("ScriptedRandomSource ran out of values.");
-        return _values.Dequeue();
+
+        var value = _values.Dequeue();
+        if (value < minInclusive || value >= maxExclusive)
+            throw new InvalidOperationException($"Scripted value {value} is outside [{minInclusive}, {maxExclusive}).");
+        return value;
     }
 }

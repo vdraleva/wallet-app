@@ -49,9 +49,9 @@ public class EndToEndTests
         var text = output.ToString();
 
         Assert.IsTrue(text.Contains("Bet must be between"));  // bet 11 rejected
-        Assert.IsTrue(text.Contains("not a valid positive amount") || text.Contains("Bet must be between")); // bet 0
+        Assert.IsTrue(text.Contains("'0' is not a valid positive amount")); // bet 0
         Assert.IsTrue(text.Contains("Insufficient funds"));   // withdraw 5 on $0 balance
-        Assert.IsTrue(text.Contains("not a valid positive amount")); // deposit abc
+        Assert.IsTrue(text.Contains("'abc' is not a valid positive amount")); // deposit abc
     }
 
     [TestMethod]

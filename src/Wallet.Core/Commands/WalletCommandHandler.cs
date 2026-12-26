@@ -37,7 +37,7 @@ public sealed class WalletCommandHandler
         var result = await wallet.DepositAsync(cmd.Amount, ct);
         return result.Success
             ? CommandResult.From($"Your deposit of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
-            : CommandResult.From($"Deposit failed: {result.Error}");
+            : Refused("Deposit", result);
     }
 
     private static async Task<CommandResult> HandleWithdrawAsync(
@@ -46,27 +46,35 @@ public sealed class WalletCommandHandler
         var result = await wallet.WithdrawAsync(cmd.Amount, ct);
         return result.Success
             ? CommandResult.From($"Your withdrawal of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
-            : CommandResult.From($"Withdrawal failed: {result.Error}");
+            : Refused("Withdrawal", result);
     }
 
     private async Task<CommandResult> HandleBetAsync(
         IWallet wallet, BetCommand cmd, CancellationToken ct)
     {
-        // Guard before consuming the RNG: the outcome must not be decided
-        // before funds are confirmed. This is a fast-path check; SettleBetAsync
-        // re-checks atomically under its lock, so there is no TOCTOU risk on
-        // correctness — only on the compliance requirement that no spin is wasted.
-        if (wallet.GetBalance() < cmd.Stake)
-            return CommandResult.From("Insufficient funds to place bet.");
+        // Checked here as well as in the parser, so callers that skip the parser
+        // cannot bypass the game's limits.
+        if (cmd.Stake < SlotGame.MinBet || cmd.Stake > SlotGame.MaxBet)
+            return CommandResult.From($"Bet must be between {SlotGame.MinBet} and {SlotGame.MaxBet}.");
 
-        var gameResult = _game.Play(cmd.Stake);
-        var result = await wallet.SettleBetAsync(cmd.Stake, gameResult.Win, ct);
+        // The wallet runs the spin under its own lock, so a spin is drawn only
+        // when the stake is covered and is never thrown away.
+        var outcome = GameOutcome.Loss;
+        var result = await wallet.PlaceBetAsync(cmd.Stake, stake =>
+        {
+            var spin = _game.Play(stake);
+            outcome = spin.Outcome;
+            return spin.Win;
+        }, ct);
 
         if (!result.Success)
-            return CommandResult.From($"Bet failed: {result.Error}");
+            return Refused("Bet", result);
 
-        return gameResult.Outcome == GameOutcome.Loss
+        return outcome == GameOutcome.Loss
             ? CommandResult.From($"No luck this time! Your current balance is: {result.Balance}")
-            : CommandResult.From($"Congrats - you won {gameResult.Win}! Your current balance is: {result.Balance}");
+            : CommandResult.From($"Congrats - you won {result.WinAmount}! Your current balance is: {result.Balance}");
     }
+
+    private static CommandResult Refused(string operation, OperationResult result) =>
+        CommandResult.From($"{operation} failed: {result.Error} Your current balance is: {result.Balance}");
 }

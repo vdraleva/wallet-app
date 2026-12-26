@@ -9,6 +9,8 @@ Built to be production-shaped: correct under concurrency, testable at every laye
 
 **Prerequisites:** [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 
+The project targets .NET 9, the SDK it was developed and tested with. .NET 9 left support in November 2026, so a production service should move to .NET 10 (LTS).
+
 ```bash
 # Build
 dotnet build
@@ -31,7 +33,9 @@ After launch you will see `Please, submit action:` on each line. Type any comman
 | `exit` | `exit` | End the session |
 
 - Amounts are always **positive numbers** (`withdraw 5`, not `-5`).
-- Decimal amounts are accepted (`deposit 9.99`).
+- Up to two decimals are accepted (`deposit 9.99`).
+- A deposit may not take the balance above $1,000,000,000. Wins are always paid.
+- A refused deposit, withdrawal or bet leaves the balance unchanged.
 - Press `Ctrl+C` to quit at any time.
 
 **Example session:**
@@ -72,7 +76,7 @@ Thank you for playing! Hope to see you again soon.
 dotnet test --filter "TestCategory!=Stress"
 ```
 
-Expected: **80 tests, all green** in under 3 seconds.
+Expected: **107 tests, all green** in a few seconds.
 
 ### Stress tests only
 
@@ -80,7 +84,7 @@ Expected: **80 tests, all green** in under 3 seconds.
 dotnet test --filter "TestCategory=Stress"
 ```
 
-Expected: **5 tests, all green** in under 10 seconds. Each test prints a throughput summary.
+Expected: **5 tests, all green** in under 10 seconds.
 
 ### Everything
 
@@ -88,7 +92,7 @@ Expected: **5 tests, all green** in under 10 seconds. Each test prints a through
 dotnet test
 ```
 
-Expected: **85 tests, all green**.
+Expected: **112 tests, all green**.
 
 ---
 
@@ -96,25 +100,16 @@ Expected: **85 tests, all green**.
 
 | Category | File | What it proves |
 |---|---|---|
-| Unit | `MoneyTests` | Parsing, arithmetic, rounding, formatting — 14 `[DataRow]` cases |
-| Unit | `CommandParserTests` | All valid and invalid inputs — 22 `[DataRow]` cases |
+| Unit | `MoneyTests` | Parsing, arithmetic, rounding, formatting |
+| Unit | `CommandParserTests` | All valid and invalid inputs |
 | Unit | `WalletTests` | Deposit, withdraw, bet settlement, transaction history invariants |
 | Unit | `SlotGameTests` | Tier boundary rolls, win amounts, 1 M-round chi-square + RTP |
 | Unit | `WalletRegistryTests` | Same instance per player, concurrent creation |
 | Unit | `WalletCommandHandlerTests` | Command routing with Moq fakes |
-| Concurrency | `WalletConcurrencyTests` | 100 parallel ops: balance exact, sequence gap-free, never negative |
+| Concurrency | `WalletConcurrencyTests` | 100 parallel ops: balance exact, sequence gap-free |
+| Acceptance | `AcceptanceTests` | The brief's sample session, atomic bets, overspending under contention, limits, large amounts, cancellation |
 | E2E | `EndToEndTests` | Full pipeline via `StringReader`/`StringWriter` + scripted RNG |
-| **Stress** | `StressTests` | Volume and throughput — see numbers below |
-
-### Stress test results (measured on this machine)
-
-| Test | Scale | Result |
-|---|---|---|
-| Multi-player isolation | 500 players × 200 ops | **~1,100,000 ops/sec**, all balances correct |
-| Single wallet concurrency | 2,000 concurrent ops | **~19,000 ops/sec**, sequence gap-free |
-| Registry lookup | 10,000 concurrent calls, 100 players | **~93,000 lookups/sec**, exactly 100 unique wallets |
-| Bet storm | 200 players × 50 concurrent bets | **~133,000 bets/sec**, no corruption |
-| Sequential throughput | 50,000 ops each | Deposit: **~383k/sec**, Withdraw: **~1.4M/sec**, Bet: **~662k/sec** |
+| **Stress** | `StressTests` | Correct balances and history at higher volume |
 
 ---
 
@@ -137,6 +132,7 @@ WalletApp/
 │   └── Wallet.Console/         — ConsoleRunner, Program.cs (composition root)
 └── tests/Wallet.Tests/
     ├── Unit/
+    ├── Acceptance/
     ├── Concurrency/
     ├── EndToEnd/
     ├── Stress/
@@ -152,8 +148,8 @@ Player input
           → WalletCommandHandler   stateless: takes PlayerId + command
               → IWalletRegistry    ConcurrentDictionary<PlayerId, IWallet>
                   → PlayerWallet   owns its own SemaphoreSlim lock
-              → IGame / SlotGame   pure function → GameResult
-                  → IRandomSource  CSPRNG in production, scripted double in tests
+                      → IGame / SlotGame   run by the wallet inside the bet → GameResult
+                          → IRandomSource  CSPRNG in production, scripted double in tests
 ```
 
 ---
@@ -164,17 +160,23 @@ Player input
 
 Each `PlayerWallet` owns a `SemaphoreSlim(1,1)`. Operations on different players run fully in parallel. A global lock would mean Player A's deposit blocks Player B's bet — a scalability cliff at any meaningful load.
 
-The stress test `MultiPlayer_500Players_200OpsEach` proves this: 100,000 operations across 500 isolated wallets, all correct.
+The stress test `MultiPlayer_500Players_200OpsEach` checks isolation: 100,000 operations across 500 wallets, with every balance correct. It does not measure lock granularity; that follows from the lock being an instance field.
 
 ### 2. Stateless command handler
 
 `WalletCommandHandler` holds no mutable state. It receives a `PlayerId`, looks up the right wallet from the registry, and applies the command. You can run any number of handler instances simultaneously without changing anything.
 
-**Scaling story:** swap `InMemoryWalletRegistry` for a SQL-backed implementation, and the handler never changes. Add a second service node and the architecture is unchanged — only the registry implementation needs a distributed lock (Redlock).
+**Running on several servers** needs more than a new registry. The lock lives inside `PlayerWallet`, so it only protects one process. A database-backed version would:
 
-### 3. SemaphoreSlim over Interlocked/CAS
+- make the registry lookup asynchronous, which changes `IWalletRegistry` and one line of the handler;
+- move the guard into the database: a transaction that updates the balance with a version check and inserts the history rows;
+- draw the spin and store its outcome so that a retry reuses it and never draws again.
 
-The critical section covers three things atomically: balance check, balance update, and transaction history append. `Interlocked`/CAS only guards a single field — the moment the transaction entry is added alongside the balance, CAS breaks. `SemaphoreSlim` keeps all three atomic and stays correct if the section grows (e.g. an async database write in a future implementation).
+### 3. A bet is one atomic step
+
+`PlaceBetAsync` checks the funds, draws the spin and settles it while holding the wallet's lock. So a spin is drawn only when the stake is covered, and a drawn spin is always settled. The new balance and both history rows are published together, so a reader never sees the stake taken without the win. The game is a short, CPU-only call, so holding a per-player lock around it costs little.
+
+`SemaphoreSlim` was chosen over `lock` because it can be awaited: waiting callers do not block a thread, and the section could later contain an async database write. A compare-and-swap on one immutable state object would also work, but could draw a spin and then have to retry.
 
 ### 4. CQS with typed results
 
@@ -184,7 +186,7 @@ Each command (`DepositCommand`, `WithdrawCommand`, `BetCommand`, `ExitCommand`) 
 
 `Money` is a `readonly record struct` backed by `long` cents.
 - No `float` or `double` on the hot path — no floating-point drift.
-- `checked` arithmetic — overflow throws instead of wrapping silently.
+- `checked` arithmetic — overflow throws instead of wrapping silently. Amounts too large to represent are refused when parsed.
 - Parsing rejects: negative values, zero, more than two decimal places.
 - Rounding (for multiplier calculations) is half-up at the cent boundary.
 
@@ -192,22 +194,23 @@ Each command (`DepositCommand`, `WithdrawCommand`, `BetCommand`, `ExitCommand`) 
 
 `IRandomSource` is backed by `RandomNumberGenerator.GetInt32`, which uses rejection sampling and is unpredictable. `System.Random` and `Random.Shared` are not acceptable for game outcomes: `Random` is not thread-safe and `Random.Shared`, while thread-safe, uses a weak predictable PRNG.
 
-Regulatory context: Ontario's AGCO requires software RNGs that exclusively determine outcomes to be cryptographically strong, with outcomes independent of wager amount and not adjusted based on payout history. This design follows those principles. No GLI certification is claimed.
-
 The `IRandomSource` interface allows tests to inject a `ScriptedRandomSource` with pre-set return values, making the game fully deterministic in tests.
 
 ### 7. Append-only transaction history with sequence numbers
 
-Every wallet operation appends a `TransactionEntry` (type, amount, balance after, sequence, timestamp) inside the same lock that updates the balance. Two invariants are provable in tests and enforced by the concurrency test:
+Every wallet operation appends a `TransactionEntry` (type, amount, balance after, sequence, timestamp) inside the same lock that updates the balance. Two invariants are checked by tests, including under concurrent load:
 
 - `balance == transactionHistory.Sum(signed amounts)`
 - sequence is `1, 2, 3 … N` with no gaps
 
-This mirrors the transactional outbox pattern used in production distributed systems: a per-hop sequence that lets you reconstruct the full timeline of a wallet from a log.
+This is an append-only ledger: rows are only ever added, so the balance can be rebuilt and checked at any point. It lives in memory and is lost when the app closes.
 
-### 8. Validate money at every boundary
+### 8. Validate at more than one boundary
 
-The parser, the `Money` type, and the wallet each independently reject invalid amounts. Defence in depth: no single missing check can allow a negative or zero amount through.
+- The parser rejects malformed, zero, negative and too-large amounts, with a helpful message.
+- `Money` cannot hold a negative value.
+- The wallet refuses zero amounts and overspending.
+- The handler enforces the game's $1–$10 limits (defined on `SlotGame`), so a caller that skips the parser cannot bypass them.
 
 ---
 
@@ -235,10 +238,10 @@ The `SlotGameTests.Statistical_TierDistribution_ChiSquare` test runs 1,000,000 r
 
 | Item | Reason left out | What I'd add |
 |---|---|---|
-| **Persistence** | Console app — in-memory by design | SQL row per player, `IWallet` swapped for a DB-backed impl |
+| **Persistence** | Console app — in-memory by design | SQL balance and history tables, updated in one transaction |
 | **Idempotency keys** | Console stdin is never retried | Per-command key on HTTP endpoints; safe to replay |
 | **Transactional outbox** | No downstream services | Outbox table in the same DB transaction; reliable publish to bonusing/analytics |
-| **Distributed lock** | Single process | Redlock via Redis when running on multiple pods |
+| **Multi-server safety** | Single process | Version check on the balance row, inside the database transaction |
 | **Metrics / OpenTelemetry** | No scrape target | Counters for bets, win tiers, RTP; latency histograms |
 | **RTP configuration** | Spec is fixed | Load tier weights from config; tune RTP without a code change |
 
@@ -246,6 +249,6 @@ The `SlotGameTests.Statistical_TierDistribution_ChiSquare` test runs 1,000,000 r
 
 ## Notes on the sample transcript
 
-This implementation follows the stated formula (`new balance = old balance − stake + win`) exactly. The E2E tests use a self-consistent scripted session that you can verify by inspection.
+This implementation follows the stated formula (`new balance = old balance − stake + win`) exactly. `AcceptanceTests.Session_ReplaysThePdfSample` replays the sample session with scripted spins and checks the whole output.
 
 Output uses two decimal places consistently (`$5.00`, not `$5`) — the sample transcript mixes formats; this implementation is uniform.

@@ -70,10 +70,10 @@ public class MoneyTests
     [TestMethod]
     public void MultiplyByHundredths_RoundsHalfUp()
     {
-        // $1.00 × 1.005 = 1.005 → rounds to $1.01 (half-up)
-        Money.TryParse("1.00", out var stake);
-        var result = stake.MultiplyByHundredths(100); // 1.00x
-        Assert.AreEqual(100L, result.Cents);
+        // $1.01 × 0.50 = 50.5 cents → rounds up to $0.51
+        Money.TryParse("1.01", out var stake);
+        var result = stake.MultiplyByHundredths(50);
+        Assert.AreEqual(51L, result.Cents);
     }
 
     [TestMethod]

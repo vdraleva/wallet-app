@@ -9,6 +9,9 @@ namespace Wallet.Core.Games;
 /// </summary>
 public sealed class SlotGame : IGame
 {
+    public static readonly Money MinBet = Money.FromCents(100);
+    public static readonly Money MaxBet = Money.FromCents(1000);
+
     private readonly IRandomSource _rng;
 
     public SlotGame(IRandomSource rng) => _rng = rng;

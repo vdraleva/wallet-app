@@ -6,6 +6,9 @@ public readonly record struct Money : IComparable<Money>
 {
     public static readonly Money Zero = new(0);
 
+    // Largest dollar amount whose cents still fit in a long.
+    private const decimal MaxDollars = long.MaxValue / 100m;
+
     public long Cents { get; }
 
     private Money(long cents)
@@ -21,7 +24,7 @@ public readonly record struct Money : IComparable<Money>
         result = Zero;
         if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
             return false;
-        if (value <= 0m)
+        if (value <= 0m || value > MaxDollars)
             return false;
         if (decimal.Round(value, 2) != value)
             return false;
@@ -44,7 +47,7 @@ public readonly record struct Money : IComparable<Money>
     public Money MultiplyByHundredths(int hundredths)
     {
         if (hundredths < 0) throw new ArgumentOutOfRangeException(nameof(hundredths));
-        var raw = Cents * (long)hundredths;
+        var raw = checked(Cents * hundredths);
         var quotient = raw / 100L;
         var remainder = raw % 100L;
         return new Money(remainder >= 50L ? quotient + 1L : quotient);

@@ -11,11 +11,12 @@ Console.InputEncoding = System.Text.Encoding.UTF8;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
 using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
+ConsoleCancelEventHandler onCancel = (_, e) =>
 {
     e.Cancel = true;
     cts.Cancel();
 };
+Console.CancelKeyPress += onCancel;
 
 var services = new ServiceCollection()
     .AddSingleton<IRandomSource, SecureRandomSource>()
@@ -27,9 +28,10 @@ var services = new ServiceCollection()
 var handler = services.GetRequiredService<WalletCommandHandler>();
 var runner = new ConsoleRunner(handler, Console.In, Console.Out, PlayerId.New());
 
-await runner.RunAsync(cts.Token);
+var exitedByCommand = await runner.RunAsync(cts.Token);
+Console.CancelKeyPress -= onCancel; // from here Ctrl+C ends the process as usual
 
-if (!Console.IsInputRedirected)
+if (exitedByCommand && !Console.IsInputRedirected)
 {
     Console.WriteLine("\nPress any key to exit.");
     Console.ReadKey(intercept: true);

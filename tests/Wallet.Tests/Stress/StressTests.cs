@@ -106,11 +106,11 @@ public class StressTests
             + depositCount * amount.Cents
             - withdrawCount * amount.Cents;
 
+        var sw = Stopwatch.StartNew();
         var tasks = new List<Task>(depositCount + withdrawCount);
         for (int i = 0; i < depositCount; i++) tasks.Add(Task.Run(async () => await wallet.DepositAsync(amount)));
         for (int i = 0; i < withdrawCount; i++) tasks.Add(Task.Run(async () => await wallet.WithdrawAsync(amount)));
 
-        var sw = Stopwatch.StartNew();
         await Task.WhenAll(tasks);
         sw.Stop();
 
@@ -163,7 +163,7 @@ public class StressTests
     // -------------------------------------------------------------------------
     // 4. Throughput baseline — sequential ops on one wallet
     //    Measures raw single-threaded throughput of the wallet.
-    //    Numbers are printed to TestContext for the README benchmark section.
+    //    Numbers are a rough guide only: tests run in parallel and unoptimised.
     // -------------------------------------------------------------------------
     [TestMethod]
     public async Task Throughput_SequentialOps_MeasuredOpsPerSec()
@@ -191,8 +191,7 @@ public class StressTests
         sw.Restart();
         for (int i = 0; i < rounds; i++)
         {
-            var result = game.Play(M("0.01"));
-            await wallet.SettleBetAsync(M("0.01"), result.Win);
+            await wallet.PlaceBetAsync(M("0.01"), stake => game.Play(stake).Win);
         }
         sw.Stop();
         double betOpsPerSec = rounds / sw.Elapsed.TotalSeconds;
@@ -233,8 +232,7 @@ public class StressTests
             var wallet = registry.GetOrCreate(id);
             var bets = Enumerable.Range(0, betsPerPlayer).Select(_ => Task.Run(async () =>
             {
-                var result = game.Play(M("1.00"));
-                await wallet.SettleBetAsync(M("1.00"), result.Win);
+                await wallet.PlaceBetAsync(M("1.00"), stake => game.Play(stake).Win);
             }));
             await Task.WhenAll(bets);
         }));
