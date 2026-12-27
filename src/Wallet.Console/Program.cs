@@ -23,16 +23,18 @@ var services = new ServiceCollection()
     .AddSingleton<IGame, SlotGame>()
     .AddSingleton<IWalletRegistry, InMemoryWalletRegistry>()
     .AddSingleton<WalletCommandHandler>()
-    .BuildServiceProvider(validateScopes: true);
+    .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
 var handler = services.GetRequiredService<WalletCommandHandler>();
 var runner = new ConsoleRunner(handler, Console.In, Console.Out, PlayerId.New());
 
 var exitedByCommand = await runner.RunAsync(cts.Token);
-Console.CancelKeyPress -= onCancel; // from here Ctrl+C ends the process as usual
 
 if (exitedByCommand && !Console.IsInputRedirected)
 {
+    // From here Ctrl+C ends the process as usual. Only safe after "exit": removing
+    // the handler while a Ctrl+C is still being delivered can deadlock.
+    Console.CancelKeyPress -= onCancel;
     Console.WriteLine("\nPress any key to exit.");
     Console.ReadKey(intercept: true);
 }

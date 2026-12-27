@@ -33,7 +33,9 @@ public static class CommandParser
             return ParseResult.Fail($"Usage: {verb} <amount>");
 
         if (!Money.TryParse(parts[1], out var amount))
-            return ParseResult.Fail($"'{parts[1]}' is not a valid positive amount.");
+            return ParseResult.Fail(
+                $"'{parts[1]}' is not a valid amount, or is too large. " +
+                "Use a positive number with up to two decimals, such as 9.99.");
 
         return next(amount);
     }

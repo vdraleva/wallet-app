@@ -58,6 +58,7 @@ public class WalletCommandHandlerTests
 
         var result = await handler.HandleAsync(PlayerId.New(), new WithdrawCommand(M("10.00")));
 
+        Assert.IsFalse(result.Success);
         Assert.IsTrue(result.Message.Contains("failed", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -75,6 +76,7 @@ public class WalletCommandHandlerTests
 
         var result = await handler.HandleAsync(PlayerId.New(), new BetCommand(M("5.00")));
 
+        Assert.IsTrue(result.Success);
         Assert.IsTrue(result.Message.StartsWith("Congrats"));
         Assert.IsTrue(result.Message.Contains("$7.15"));
     }
@@ -93,6 +95,7 @@ public class WalletCommandHandlerTests
 
         var result = await handler.HandleAsync(PlayerId.New(), new BetCommand(M("5.00")));
 
+        Assert.IsTrue(result.Success);
         Assert.IsTrue(result.Message.Contains("No luck", StringComparison.OrdinalIgnoreCase));
     }
 

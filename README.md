@@ -1,7 +1,7 @@
 # WalletApp
 
 A .NET 9 console application simulating a player wallet for a casino gaming experience.  
-Built to be production-shaped: correct under concurrency, testable at every layer, and ready to scale.
+Built to be production-shaped: correct under concurrency, testable at every layer, and clear about what running on several servers would need.
 
 ---
 
@@ -9,7 +9,7 @@ Built to be production-shaped: correct under concurrency, testable at every laye
 
 **Prerequisites:** [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 
-The project targets .NET 9, the SDK it was developed and tested with. .NET 9 left support in November 2026, so a production service should move to .NET 10 (LTS).
+The project targets .NET 9, the SDK it was developed and tested with. .NET 9 left support in November 2026, so a production service should move to .NET 10 (LTS). `RollForward` is set so it can also start on a newer .NET runtime.
 
 ```bash
 # Build
@@ -76,7 +76,7 @@ Thank you for playing! Hope to see you again soon.
 dotnet test --filter "TestCategory!=Stress"
 ```
 
-Expected: **107 tests, all green** in a few seconds.
+Expected: **111 tests, all green** in a few seconds.
 
 ### Stress tests only
 
@@ -92,7 +92,7 @@ Expected: **5 tests, all green** in under 10 seconds.
 dotnet test
 ```
 
-Expected: **112 tests, all green**.
+Expected: **116 tests, all green**.
 
 ---
 
@@ -101,7 +101,7 @@ Expected: **112 tests, all green**.
 | Category | File | What it proves |
 |---|---|---|
 | Unit | `MoneyTests` | Parsing, arithmetic, rounding, formatting |
-| Unit | `CommandParserTests` | All valid and invalid inputs |
+| Unit | `CommandParserTests` | Valid and invalid input for each command |
 | Unit | `WalletTests` | Deposit, withdraw, bet settlement, transaction history invariants |
 | Unit | `SlotGameTests` | Tier boundary rolls, win amounts, 1 M-round chi-square + RTP |
 | Unit | `WalletRegistryTests` | Same instance per player, concurrent creation |
@@ -228,7 +228,7 @@ Win is the **total payout** (stake × multiplier), not just the profit. A "low w
 **Theoretical RTP:** 0.4 × 1.005 + 0.1 × 6.005 ≈ **100.25%**  
 The player has a slight theoretical edge. This follows the specification literally; real operators would tune below 100%.
 
-The `SlotGameTests.Statistical_TierDistribution_ChiSquare` test runs 1,000,000 rounds and asserts:
+The `SlotGameTests.Statistical_TierDistribution_ChiSquare` test runs 1,000,000 rounds with a fixed seed and asserts:
 - Chi-square on the three tiers is below the critical value at p < 0.001 (df = 2, critical = 13.816)
 - RTP is within ±1 point of the theoretical 100.25%
 

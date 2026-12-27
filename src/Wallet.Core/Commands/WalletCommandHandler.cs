@@ -27,7 +27,7 @@ public sealed class WalletCommandHandler
             WithdrawCommand cmd => await HandleWithdrawAsync(wallet, cmd, ct),
             BetCommand cmd => await HandleBetAsync(wallet, cmd, ct),
             ExitCommand => CommandResult.Exit("Thank you for playing! Hope to see you again soon."),
-            _ => CommandResult.From("Unknown command.")
+            _ => CommandResult.Fail("Unknown command.")
         };
     }
 
@@ -36,7 +36,7 @@ public sealed class WalletCommandHandler
     {
         var result = await wallet.DepositAsync(cmd.Amount, ct);
         return result.Success
-            ? CommandResult.From($"Your deposit of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
+            ? CommandResult.Ok($"Your deposit of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
             : Refused("Deposit", result);
     }
 
@@ -45,7 +45,7 @@ public sealed class WalletCommandHandler
     {
         var result = await wallet.WithdrawAsync(cmd.Amount, ct);
         return result.Success
-            ? CommandResult.From($"Your withdrawal of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
+            ? CommandResult.Ok($"Your withdrawal of {cmd.Amount} was successful. Your current balance is: {result.Balance}")
             : Refused("Withdrawal", result);
     }
 
@@ -55,7 +55,7 @@ public sealed class WalletCommandHandler
         // Checked here as well as in the parser, so callers that skip the parser
         // cannot bypass the game's limits.
         if (cmd.Stake < SlotGame.MinBet || cmd.Stake > SlotGame.MaxBet)
-            return CommandResult.From($"Bet must be between {SlotGame.MinBet} and {SlotGame.MaxBet}.");
+            return CommandResult.Fail($"Bet must be between {SlotGame.MinBet} and {SlotGame.MaxBet}.");
 
         // The wallet runs the spin under its own lock, so a spin is drawn only
         // when the stake is covered and is never thrown away.
@@ -71,10 +71,10 @@ public sealed class WalletCommandHandler
             return Refused("Bet", result);
 
         return outcome == GameOutcome.Loss
-            ? CommandResult.From($"No luck this time! Your current balance is: {result.Balance}")
-            : CommandResult.From($"Congrats - you won {result.WinAmount}! Your current balance is: {result.Balance}");
+            ? CommandResult.Ok($"No luck this time! Your current balance is: {result.Balance}")
+            : CommandResult.Ok($"Congrats - you won {result.WinAmount}! Your current balance is: {result.Balance}");
     }
 
     private static CommandResult Refused(string operation, OperationResult result) =>
-        CommandResult.From($"{operation} failed: {result.Error} Your current balance is: {result.Balance}");
+        CommandResult.Fail($"{operation} failed: {result.Error} Your current balance is: {result.Balance}");
 }

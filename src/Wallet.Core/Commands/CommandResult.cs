@@ -1,7 +1,8 @@
 namespace Wallet.Core.Commands;
 
-public record CommandResult(string Message, bool ShouldExit = false)
+public record CommandResult(bool Success, string Message, bool ShouldExit = false)
 {
-    public static CommandResult From(string message) => new(message);
-    public static CommandResult Exit(string message) => new(message, true);
+    public static CommandResult Ok(string message) => new(true, message);
+    public static CommandResult Fail(string message) => new(false, message);
+    public static CommandResult Exit(string message) => new(true, message, ShouldExit: true);
 }

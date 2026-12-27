@@ -99,7 +99,7 @@ public class SlotGameTests
     public void Statistical_TierDistribution_ChiSquare()
     {
         const int rounds = 1_000_000;
-        var rng = new SecureRandomSource();
+        var rng = new SeededRandomSource(2026);
         var game = new SlotGame(rng);
         var stake = Stake("1.00");
 

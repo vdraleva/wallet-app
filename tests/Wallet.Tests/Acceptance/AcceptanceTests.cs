@@ -111,7 +111,7 @@ public class AcceptanceTests
         // The win overflows the balance, so the settlement fails after the draw.
         var wallet = new PlayerWallet();
         await wallet.DepositAsync(C(1500));
-        await Assert.ThrowsExceptionAsync<OverflowException>(
+        await Assert.ThrowsExactlyAsync<OverflowException>(
             () => wallet.PlaceBetAsync(C(1000), _ => C(long.MaxValue)));
 
         Assert.AreEqual(1500L, wallet.GetBalance().Cents);
@@ -261,6 +261,53 @@ public class AcceptanceTests
             return Task.CompletedTask;
         });
         Assert.AreEqual(players, seen.Count);
+    }
+
+    // ---------- replies, exit reason, overflow, readers ----------
+
+    [TestMethod]
+    public async Task Session_RefusalsShowTheBalance_AndEveryReplyEndsWithABlankLine()
+    {
+        var text = await RunSession("deposit 5\nbet 10\nwithdraw 6\nnonsense\nexit");
+        StringAssert.Contains(text, "Bet failed: Insufficient funds. Your current balance is: $5.00\n\nPlease");
+        StringAssert.Contains(text, "Withdrawal failed: Insufficient funds. Your current balance is: $5.00\n\nPlease");
+        StringAssert.Contains(text, "Unknown command 'nonsense'. Try: deposit, withdraw, bet, exit.\n\nPlease");
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ReturnsTrueOnlyAfterExit()
+    {
+        using var cts = new CancellationTokenSource();
+        Assert.IsTrue(await NewRunner(new StringReader("exit")).RunAsync());
+        Assert.IsFalse(await NewRunner(new StringReader("")).RunAsync());
+        Assert.IsFalse(await NewRunner(new CancelDuringRead("deposit 10", cts)).RunAsync(cts.Token));
+    }
+
+    [TestMethod]
+    public void MultiplyByHundredths_Overflow_Throws() =>
+        // Without the check this returns $0.09.
+        Assert.ThrowsExactly<OverflowException>(() => C(92_233_720_368_547_759).MultiplyByHundredths(1000));
+
+    [TestMethod]
+    public async Task ConcurrentReaders_NeverSeeAHalfFinishedBet()
+    {
+        // $10 balance and every $10 bet pays $10 back, so a reader must always see $10.
+        var wallet = new PlayerWallet();
+        await wallet.DepositAsync(C(1000));
+        using var done = new CancellationTokenSource();
+        var reader = Task.Factory.StartNew(() =>
+        {
+            var wrong = 0;
+            while (!done.IsCancellationRequested)
+                if (wallet.GetBalance() != C(1000)) wrong++;
+            return wrong;
+        }, TaskCreationOptions.LongRunning);
+
+        for (var i = 0; i < 50_000; i++)
+            await wallet.PlaceBetAsync(C(1000), _ => C(1000));
+
+        done.Cancel();
+        Assert.AreEqual(0, await reader);
     }
 
     // ---------- helpers ----------
