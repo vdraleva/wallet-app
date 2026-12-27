@@ -13,6 +13,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="MSTest" Version="4.5.3" />
+    <!-- Overrides the vulnerable 10.0.10 that MSTest brings in (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89). -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

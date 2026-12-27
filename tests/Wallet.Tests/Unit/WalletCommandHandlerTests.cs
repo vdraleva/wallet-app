@@ -31,6 +31,7 @@ public class WalletCommandHandlerTests
 
         var result = await handler.HandleAsync(PlayerId.New(), new DepositCommand(M("10.00")));
 
+        Assert.IsTrue(result.Success);
         Assert.IsTrue(result.Message.Contains("deposit", StringComparison.OrdinalIgnoreCase));
         Assert.IsTrue(result.Message.Contains("$10.00"));
         walletMock.Verify(w => w.DepositAsync(M("10.00"), It.IsAny<CancellationToken>()), Times.Once);
@@ -45,6 +46,7 @@ public class WalletCommandHandlerTests
 
         var result = await handler.HandleAsync(PlayerId.New(), new WithdrawCommand(M("5.00")));
 
+        Assert.IsTrue(result.Success);
         Assert.IsTrue(result.Message.Contains("withdrawal", StringComparison.OrdinalIgnoreCase));
         Assert.IsFalse(result.ShouldExit);
     }

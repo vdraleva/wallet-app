@@ -164,7 +164,8 @@ public class AcceptanceTests
     public async Task Handler_BetOutsideOneToTenDollars_IsRefused(long cents)
     {
         var (handler, id, wallet) = await NewPlayer(1_000_000, new FixedGame(new GameResult(Money.Zero, GameOutcome.Loss)));
-        await handler.HandleAsync(id, new BetCommand(C(cents)));
+        var reply = await handler.HandleAsync(id, new BetCommand(C(cents)));
+        Assert.IsFalse(reply.Success);
         Assert.AreEqual(1_000_000L, wallet.GetBalance().Cents);
     }
 
@@ -274,7 +275,7 @@ public class AcceptanceTests
         StringAssert.Contains(text, "Unknown command 'nonsense'. Try: deposit, withdraw, bet, exit.\n\nPlease");
     }
 
-    [TestMethod]
+    [TestMethod, Timeout(5000)]
     public async Task RunAsync_ReturnsTrueOnlyAfterExit()
     {
         using var cts = new CancellationTokenSource();
