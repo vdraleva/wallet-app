@@ -136,21 +136,35 @@ WalletApp/
     ├── Concurrency/
     ├── EndToEnd/
     ├── Stress/
-    └── Helpers/                — ScriptedRandomSource, SessionBuilder
+    └── Helpers/                — ScriptedRandomSource, SeededRandomSource, SessionBuilder
 ```
 
 ### Component flow
 
+```mermaid
+flowchart TD
+    subgraph Console["Wallet.Console"]
+        Runner["ConsoleRunner<br/>reads input, prints replies"]
+    end
+
+    subgraph Core["Wallet.Core"]
+        Parser["CommandParser<br/>text to typed command"]
+        Handler["WalletCommandHandler<br/>checks the bet limits"]
+        Registry["InMemoryWalletRegistry<br/>one wallet per player"]
+        Wallet["PlayerWallet<br/>balance, history, lock"]
+        Game["SlotGame<br/>decides win or loss"]
+        Random["SecureRandomSource<br/>random numbers"]
+    end
+
+    Runner -->|"(1) parse"| Parser
+    Runner -->|"(2) handle"| Handler
+    Handler -->|"(3) find the wallet"| Registry
+    Handler -->|"(4) deposit, withdraw, bet"| Wallet
+    Wallet -.->|"(5) spin, inside the lock"| Game
+    Game --> Random
 ```
-Player input
-  → ConsoleRunner              reads TextReader, writes TextWriter
-      → CommandParser          raw string → typed ParsedCommand
-          → WalletCommandHandler   stateless: takes PlayerId + command
-              → IWalletRegistry    ConcurrentDictionary<PlayerId, IWallet>
-                  → PlayerWallet   owns its own SemaphoreSlim lock
-                      → IGame / SlotGame   run by the wallet inside the bet → GameResult
-                          → IRandomSource  CSPRNG in production, scripted double in tests
-```
+
+The registry, wallet, game and random source sit behind interfaces, so tests can replace them. The dotted arrow is a function the handler passes in: the wallet runs the spin without knowing the game.
 
 ---
 
@@ -160,7 +174,7 @@ Player input
 
 Each `PlayerWallet` owns a `SemaphoreSlim(1,1)`. Operations on different players run fully in parallel. A global lock would mean Player A's deposit blocks Player B's bet — a scalability cliff at any meaningful load.
 
-The stress test `MultiPlayer_500Players_200OpsEach` checks isolation: 100,000 operations across 500 wallets, with every balance correct. It does not measure lock granularity; that follows from the lock being an instance field.
+The stress test `MultiPlayer_500Players_200OpsEach_AllBalancesCorrect` checks isolation: 100,000 operations across 500 wallets, with every balance correct. It does not measure lock granularity; that follows from the lock being an instance field.
 
 ### 2. Stateless command handler
 
