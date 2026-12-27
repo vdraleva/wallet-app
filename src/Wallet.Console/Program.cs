@@ -1,12 +1,9 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Wallet.Console;
 using Wallet.Core.Commands;
 using Wallet.Core.Games;
 using Wallet.Core.Wallet;
 
-CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
-CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 Console.InputEncoding = System.Text.Encoding.UTF8;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 

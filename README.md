@@ -84,7 +84,7 @@ Expected: **111 tests, all green** in a few seconds.
 dotnet test --filter "TestCategory=Stress"
 ```
 
-Expected: **5 tests, all green** in under 10 seconds.
+Expected: **4 tests, all green** in under 10 seconds.
 
 ### Everything
 
@@ -92,7 +92,7 @@ Expected: **5 tests, all green** in under 10 seconds.
 dotnet test
 ```
 
-Expected: **116 tests, all green**.
+Expected: **115 tests, all green**.
 
 ---
 

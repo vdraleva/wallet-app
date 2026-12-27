@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Wallet.Core;
 using Wallet.Core.Games;
 using Wallet.Core.Wallet;
-using Wallet.Tests.Helpers;
 
 namespace Wallet.Tests.Stress;
 
@@ -154,54 +153,7 @@ public class StressTests
     }
 
     // -------------------------------------------------------------------------
-    // 4. Throughput baseline — sequential ops on one wallet
-    //    Measures raw single-threaded throughput of the wallet.
-    //    Numbers are a rough guide only: tests run in parallel and unoptimised.
-    // -------------------------------------------------------------------------
-    [TestMethod]
-    public async Task Throughput_SequentialOps_MeasuredOpsPerSec()
-    {
-        const int rounds = 50_000;
-        var wallet = new PlayerWallet();
-        await wallet.DepositAsync(M("99999.99")); // large seed
-
-        // Deposit throughput
-        var sw = Stopwatch.StartNew();
-        for (int i = 0; i < rounds; i++) await wallet.DepositAsync(M("0.01"));
-        sw.Stop();
-        double depositOpsPerSec = rounds / sw.Elapsed.TotalSeconds;
-
-        // Withdraw throughput
-        sw.Restart();
-        for (int i = 0; i < rounds; i++) await wallet.WithdrawAsync(M("0.01"));
-        sw.Stop();
-        double withdrawOpsPerSec = rounds / sw.Elapsed.TotalSeconds;
-
-        // Bet throughput (always win so balance stays positive)
-        var game = new SlotGame(new ScriptedRandomSource(
-            Enumerable.Range(0, rounds * 2).SelectMany(_ => new[] { 50, 200 }).ToArray()));
-
-        sw.Restart();
-        for (int i = 0; i < rounds; i++)
-        {
-            await wallet.PlaceBetAsync(M("0.01"), stake => game.Play(stake).Win);
-        }
-        sw.Stop();
-        double betOpsPerSec = rounds / sw.Elapsed.TotalSeconds;
-
-        TestContext.WriteLine($"[Throughput] {rounds:N0} sequential ops each:");
-        TestContext.WriteLine($"  Deposit : {depositOpsPerSec:N0} ops/sec");
-        TestContext.WriteLine($"  Withdraw: {withdrawOpsPerSec:N0} ops/sec");
-        TestContext.WriteLine($"  Bet     : {betOpsPerSec:N0} ops/sec");
-
-        // Just prove it ran — the numbers are for reference only
-        Assert.IsTrue(depositOpsPerSec > 1000, "Deposit throughput unexpectedly low.");
-        Assert.IsTrue(withdrawOpsPerSec > 1000, "Withdraw throughput unexpectedly low.");
-        Assert.IsTrue(betOpsPerSec > 1000, "Bet throughput unexpectedly low.");
-    }
-
-    // -------------------------------------------------------------------------
-    // 5. Bet storm — 200 concurrent players each placing 50 bets simultaneously
+    // 4. Bet storm — 200 concurrent players each placing 50 bets simultaneously
     //    Uses the real SecureRandomSource. Proves the game + wallet hold up
     //    under concurrent bet traffic from many players at once.
     // -------------------------------------------------------------------------

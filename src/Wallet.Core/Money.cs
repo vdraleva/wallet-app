@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Wallet.Core;
 
-public readonly record struct Money : IComparable<Money>
+public readonly record struct Money
 {
     public static readonly Money Zero = new(0);
 
@@ -40,8 +40,6 @@ public readonly record struct Money : IComparable<Money>
     public static bool operator <=(Money a, Money b) => a.Cents <= b.Cents;
     public static bool operator >(Money a, Money b) => a.Cents > b.Cents;
     public static bool operator <(Money a, Money b) => a.Cents < b.Cents;
-
-    public int CompareTo(Money other) => Cents.CompareTo(other.Cents);
 
     // Multiply by a multiplier given as hundredths (e.g. 143 = 1.43x), half-up rounding.
     public Money MultiplyByHundredths(int hundredths)
